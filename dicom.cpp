@@ -190,7 +190,7 @@ char const *DPROG_T[T_MAX+1][SprachZahl]=
 	// T_Feststelltaste
 	{"PatientID mit Feststelltaste eingegeben, korrigiert: ","PatientID typed with caps lock, corrected: "},
 	// T_Feststelltaste_unbestaetigt
-	{"PatientID evtl. mit Feststelltaste eingegeben, aber Nr./Geburtsdatum nicht in quelle.namen, unveraendert; Kandidat: ","PatientID possibly typed with caps lock, but no/birth date not found in quelle.namen, unchanged; candidate: "},
+	{"PatientID evtl. mit Feststelltaste eingegeben, aber Nr./Geburtsdatum nicht (eindeutig) in quelle.namen, unveraendert; Kandidat(en): ","PatientID possibly typed with caps lock, but no/birth date not (uniquely) found in quelle.namen, unchanged; candidate(s): "},
 	// T_PNG_nicht_erstellt
 	{" Datei(en) konnten nicht als png gespeichert werden!"," file(s) could not be saved as png!"},
 	// T_nicht_verschoben
@@ -648,19 +648,24 @@ constexpr const char *datcl::knz[dim];
 constexpr const unsigned datcl::pnnr, datcl::itnr, datcl::rpnr, datcl::tdnr, datcl::pfnr, datcl::adnr;
 
 // 14.12.2026: Wurde die Patientennummer am Geraet mit Feststelltaste eingegeben, stehen statt der Ziffern
-// deren Umschaltzeichen der deutschen Tastatur da (z.B. "/(&)=" statt 78690). Gibt dann die Ziffernfolge zurueck,
+// deren Umschaltzeichen, je nach Tastaturbelegung des Geraets deutsch (z.B. "/(&)=" statt 78690) oder US
+// (z.B. "^$$&%" statt 64475). Gibt die Ziffernfolge fuer die Belegung us=0 (deutsch) bzw. us=1 zurueck,
 // sonst "" (auch wenn gar kein Umschaltzeichen vorkommt oder andere Zeichen dabei sind). Eingabe UTF-8 (dcmdump +U8).
-static string feststellziffern(const string& s)
+static string feststellziffern(const string& s,const uchar us)
 {
-	// Umschaltzeichen mit Ziffer; '§' als UTF-8, doppelt kodiert oder Latin-1, je nach Zeichensatz der Datei
-	static const struct { const char *z; char ziff; } umsch[]{{"\xC3\x82\xC2\xA7",'3'},{"\xC2\xA7",'3'},{"\xA7",'3'},
+	struct uz { const char *z; char ziff; };
+	// deutsch; '\xA7' (Paragraf) als UTF-8, doppelt kodiert oder Latin-1, je nach Zeichensatz der Datei
+	static const uz de[]{{"\xC3\x82\xC2\xA7",'3'},{"\xC2\xA7",'3'},{"\xA7",'3'},
 		{"=",'0'},{"!",'1'},{"\"",'2'},{"$",'4'},{"%",'5'},{"&",'6'},{"/",'7'},{"(",'8'},{")",'9'}};
+	static const uz en[]{{")",'0'},{"!",'1'},{"@",'2'},{"#",'3'},{"$",'4'},{"%",'5'},{"^",'6'},{"&",'7'},{"*",'8'},{"(",'9'}};
+	const uz *const tab{us?en:de};
+	const size_t tz{us?sizeof en/sizeof *en:sizeof de/sizeof *de};
 	string erg;
 	uchar obumsch{0};
 	for(size_t i=0;i<s.length();) {
 		if (isdigit((uchar)s[i])) { erg+=s[i++]; continue; }
 		size_t gef{0};
-		for(const auto& u:umsch) if (!s.compare(i,strlen(u.z),u.z)) { erg+=u.ziff; gef=strlen(u.z); break; }
+		for(size_t k=0;k<tz;k++) if (!s.compare(i,strlen(tab[k].z),tab[k].z)) { erg+=tab[k].ziff; gef=strlen(tab[k].z); break; }
 		if (!gef) return "";
 		i+=gef;
 		obumsch=1;
@@ -691,7 +696,7 @@ ulong datcl::inDB(hhcl& pm,const int& aktc)
 						if (p2!=string::npos) {
 							string roh=ir[zl].substr(p1+1,p2-p1-1);
 							gtrim(&roh);
-							if (j==2) fstkand=feststellziffern(roh); // PatientID, vor dem Abschneiden bei Anfuehrungszeichen
+							if (j==2) for(uchar us=0;us<2;us++) fstkand[us]=feststellziffern(roh,us); // PatientID, vor dem Abschneiden bei Anfuehrungszeichen
 							if (j==tdnr) if ((p1=roh.find('\\'))!=string::npos) roh.erase(p1);
 							if ((p1=roh.find('\''))!=string::npos) roh.erase(p1);
 							if ((p1=roh.find('\"'))!=string::npos) roh.erase(p1);
@@ -708,21 +713,28 @@ ulong datcl::inDB(hhcl& pm,const int& aktc)
 		} // 				for(unsigned j=0;j<dim;j++)
 		if (!fehltzahl) break;
 	} // 	for(size_t zl=0;zl<ir.size();zl++)
-	// Feststelltastenfehler in der PatientID nur korrigieren, wenn es die Nummer mit diesem Geburtsdatum in quelle.namen gibt
-	if (!fstkand.empty()) {
-		uchar bestaetigt{0};
-		if (ord[1].length()==8 && fstkand.length()<10) {
-			char ***cerg;
-			RS pr(pm.My,"SELECT COUNT(*) FROM quelle.namen WHERE Pat_ID="+fstkand+" AND DATE(GebDat)='"+ord[1]+"'",aktc,pm.ZDB);
-			if (!pr.obqueryfehler && (cerg=pr.HolZeile(),cerg?*cerg:0) && *(*cerg+0) && atol(*(*cerg+0))>0) bestaetigt=1;
+	// Feststelltastenfehler in der PatientID nur korrigieren, wenn es die Nummer mit diesem Geburtsdatum in quelle.namen gibt;
+	// deutsche und US-Belegung pruefen, bei zwei verschiedenen Treffern nichts aendern
+	if (!fstkand[0].empty() || !fstkand[1].empty()) {
+		string treffer, kand;
+		uchar zahl{0};
+		for(uchar us=0;us<2;us++) {
+			const string& k{fstkand[us]};
+			if (k.empty() || (us && k==fstkand[0])) continue;
+			kand+=(kand.empty()?"":"/")+k;
+			if (ord[1].length()==8 && k.length()<10) {
+				char ***cerg;
+				RS pr(pm.My,"SELECT COUNT(*) FROM quelle.namen WHERE Pat_ID="+k+" AND DATE(GebDat)='"+ord[1]+"'",aktc,pm.ZDB);
+				if (!pr.obqueryfehler && (cerg=pr.HolZeile(),cerg?*cerg:0) && *(*cerg+0) && atol(*(*cerg+0))>0) { treffer=k; zahl++; }
+			}
 		}
-		if (bestaetigt) {
-			fLog(rots+Tx[T_Feststelltaste]+blau+ord[2]+schwarz+" -> "+blau+fstkand+schwarz,1,pm.oblog);
-			ord[2]=fstkand;
+		if (zahl==1) {
+			fLog(rots+Tx[T_Feststelltaste]+blau+ord[2]+schwarz+" -> "+blau+treffer+schwarz,1,pm.oblog);
+			ord[2]=treffer;
 		} else {
-			fLog(rots+Tx[T_Feststelltaste_unbestaetigt]+blau+fstkand+schwarz,1,pm.oblog);
+			fLog(rots+Tx[T_Feststelltaste_unbestaetigt]+blau+kand+schwarz,1,pm.oblog);
 		}
-	} // 	if (!fstkand.empty())
+	} // 	if (!fstkand[0].empty() || !fstkand[1].empty())
 	RS rins(pm.My,pm.tbn);
 	vector<instyp> einf;
 	for(unsigned j=0;j<dim;j++) {
