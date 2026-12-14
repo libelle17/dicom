@@ -2,7 +2,7 @@
 .\" Manual-Seite für ²DPROG²
 .\" Schreiben Sie an geraldschade@gmx.de, wenn Sie Fehler oder Mängel entdeckt haben
 .pc
-.TH man 1 "14.12.26" "Version 0.10236" "Manual-Seite für ²DPROG²"
+.TH man 1 "14.12.26" "Version 0.10238" "Manual-Seite für ²DPROG²"
 .hy 0
 .SH NAME
 \fB²DPROG² \- DICOM-Import\fR: liest DICOM-Dateien ein, wandelt sie in PNG-Bilder um und trägt ihre Metadaten in eine MariaDB-Datenbank ein
@@ -42,7 +42,7 @@ Ist eine Datei bereits in der Datenbank vorhanden, wird sie standardmäßig übe
 .SH OPTIONEN
  '\fB²DPROG² -?\fR' oder '\fB²DPROG² -h\fR' zeigt die wichtigen Befehlszeilenoptionen und '\fB²DPROG² -lh\fR' alle. Die Konfigurationsdatei kann über '\fB²DPROG² -vi\fR' direkt editiert oder über '\fB²DPROG² -rf\fR' interaktiv gepflegt werden.
 .br
-                                                                                                                                                                                                                                          \fRProgramm: \fB/root/dicom/dicom\fR, V: \fB0.10236 \fR
+                                                                                                                                                                                                                                          \fRProgramm: \fB/root/dicom/dicom\fR, V: \fB0.10238 \fR
 .br
 \fBOptionen, die nicht gespeichert werden (aktueller Wert in Klammern): \fR
 .br
@@ -153,7 +153,7 @@ Beim Aufruf führt '\fB²DPROG²\fR' folgende Schritte aus:
 .LP
 \fB10)\fR Ein Importverzeichnis unter dem Archivverzeichnis wird nach aktuellem Zeitstempel benannt (z.B. \fB20240315_143012\fR) und erstellt.
 .LP
-\fB11)\fR Über \fBfind\fR werden alle infrage kommenden Dateien im Quellverzeichnis (oder, bei \fB-ra\fR, im Archivverzeichnis) ermittelt: Dateien ohne Dateiendung sowie Dateien mit der Endung \fB.dcm\fR oder \fB.DCM\fR, die neuer als 2017-01-01 sind und nicht 'DICOMDIR' im Pfad enthalten. Ggf. vorhandene reine \fB.DCM\fR-Suffixe werden zuvor per \fBrename\fR entfernt.
+\fB11)\fR Über \fBfind\fR werden alle infrage kommenden Dateien im Quellverzeichnis (oder, bei \fB-ra\fR, im Archivverzeichnis) ermittelt: Dateien ohne Dateiendung sowie Dateien mit der Endung \fB.dcm\fR oder \fB.DCM\fR, die neuer als 2017-01-01 sind und weder 'DICOMDIR' noch 'System Volume Information' im Pfad enthalten. Dateien, in denen \fBdcmdump\fR keines der DICOM-Felder findet (z.B. Bilder ohne Dateiendung), werden mit einer Meldung übersprungen. Ggf. vorhandene reine \fB.DCM\fR-Suffixe werden zuvor per \fBrename\fR entfernt.
 .LP
 \fB12)\fR Für jede gefundene Datei wird mit \fBdcmdump\fR der DICOM-Header ausgelesen und die Metadaten in die Datenbanktabelle eingetragen. Ist die Datei (anhand \fBMediaStorageSOPInstanceUID\fR, \fBPatientName\fR, \fBGeburtsdatum\fR, \fBPatientID\fR und \fBAufnahmedatum\fR) bereits vorhanden, wird sie übersprungen – außer wenn \fB-nm\fR (nochmal) gesetzt ist. Besteht die \fBPatientID\fR nur aus Ziffern und deren Umschaltzeichen der deutschen (\fB!"§$%&/()=\fR) oder US-Tastatur (\fB!@#$%^&*()\fR), typisch für eine Eingabe mit Feststelltaste, wird sie für beide Belegungen in Ziffern übersetzt, aber nur übernommen, wenn genau eine dieser Nummern mit demselben Geburtsdatum in \fBquelle.namen\fR steht; sonst bleibt sie unverändert und es wird eine Warnung ausgegeben. Kann \fBdcmdump +U8\fR den Zeichensatz nicht nach UTF-8 wandeln (Nicht-ASCII-Zeichen ohne angegebenen Zeichensatz), wird die Datei ohne \fB+U8\fR gelesen und als Latin-1 umgewandelt.
 .LP
