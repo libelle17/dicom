@@ -90,6 +90,7 @@ enum T_
 	T_nach_,
 	T_verschoben,
 	T_ohne_U8_gelesen,
+	T_keine_Dicom_Datei,
 	T_Feststelltaste,
 	T_Feststelltaste_unbestaetigt,
 	T_PNG_nicht_erstellt,
@@ -201,6 +202,7 @@ class datcl
 	public:
 		string name;
 		uchar gibaus;
+		uchar keindicom{0}; // dcmdump fand keines der Felder, z.B. IndexerVolumeGuid oder BMP ohne Endung
 		string bname;
 		string ord[dim];
 		struct tm tma={0}; // Aufnahmedatum

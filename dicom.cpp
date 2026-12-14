@@ -187,6 +187,8 @@ char const *DPROG_T[T_MAX+1][SprachZahl]=
 	{"' verschoben.","'."},
 	// T_ohne_U8_gelesen
 	{"Zeichensatz nicht nach UTF-8 wandelbar, als Latin-1 gelesen: ","Character set not convertible to UTF-8, read as Latin-1: "},
+	// T_keine_Dicom_Datei
+	{"keine Dicom-Datei, uebersprungen: ","no dicom file, skipped: "},
 	// T_Feststelltaste
 	{"PatientID mit Feststelltaste eingegeben, korrigiert: ","PatientID typed with caps lock, corrected: "},
 	// T_Feststelltaste_unbestaetigt
@@ -489,7 +491,7 @@ void hhcl::pvirtfuehraus() //α
 	cmd="rename '.DCM' '' "+*suchvz+"/*";
 	systemrueck(cmd,obverb,oblog);
 	// sonst Fehler zu viele offene Dateien
-	cmd="find "+*suchvz+" -type f \\( -not -name '*.*' -o -iname '*.dcm' \\) -newermt '20170101' "/*-not -newermt '20191111'*/" -not -path '*DICOMDIR*'";
+	cmd="find "+*suchvz+" -type f \\( -not -name '*.*' -o -iname '*.dcm' \\) -newermt '20170101' "/*-not -newermt '20191111'*/" -not -path '*DICOMDIR*' -not -path '*System Volume Information*'";
 	systemrueck(cmd,obverb,oblog,&rueck);
 	if (!rueck.size()) {
 	 fLog(rots+Tx[T_Keine_Dateien_in]+blau+*suchvz+rot+Tx[T_Gefunden]+schwarz,1,0);
@@ -501,7 +503,7 @@ void hhcl::pvirtfuehraus() //α
 		for(size_t nr=0;nr<rueck.size();nr++) {
 			datcl dat(rueck[nr]);
 			ulong neuin = dat.inDB(*this,aktc);
-			if (neuin || obnochmal) {
+			if ((neuin || obnochmal) && !dat.keindicom) {
 				dat.aufPlatte(*this,aktc,nr);
 			}
 		} // 	for(size_t nr=0;nr<rueck.size();nr++)
@@ -713,6 +715,13 @@ ulong datcl::inDB(hhcl& pm,const int& aktc)
 		} // 				for(unsigned j=0;j<dim;j++)
 		if (!fehltzahl) break;
 	} // 	for(size_t zl=0;zl<ir.size();zl++)
+	// 14.12.2026: keine Dicom-Datei (z.B. 'System Volume Information/IndexerVolumeGuid' vom USB-Stick oder Bild ohne Endung):
+	// nicht eintragen und nicht umwandeln, damit sie weder leere Datensaetze noch einen png-Fehler erzeugt
+	if (fehltzahl==(int)dim) {
+		keindicom=1;
+		fLog(blaus+Tx[T_keine_Dicom_Datei]+name+schwarz,1,pm.oblog);
+		return 0;
+	}
 	// Feststelltastenfehler in der PatientID nur korrigieren, wenn es die Nummer mit diesem Geburtsdatum in quelle.namen gibt;
 	// deutsche und US-Belegung pruefen, bei zwei verschiedenen Treffern nichts aendern
 	if (!fstkand[0].empty() || !fstkand[1].empty()) {
