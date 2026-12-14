@@ -185,6 +185,10 @@ char const *DPROG_T[T_MAX+1][SprachZahl]=
 	{"' nach '","' to '"},
 	// T_verschoben
 	{"' verschoben.","'."},
+	// T_PNG_nicht_erstellt
+	{" Datei(en) konnten nicht als png gespeichert werden!"," file(s) could not be saved as png!"},
+	// T_nicht_verschoben
+	{" Dateien bleiben deshalb in '"," Files therefore remain in '"},
 	// T_verzeichnisse
 	{"verzeichnisse()","directories()"},
 	// T_Keine_Dateien_in
@@ -495,7 +499,15 @@ void hhcl::pvirtfuehraus() //α
 				dat.aufPlatte(*this,aktc,nr);
 			}
 		} // 	for(size_t nr=0;nr<rueck.size();nr++)
-		if (!richtalte) verschieb();
+		// 14.12.2026: wenn ein png fehlt, Dateien in qvz lassen, damit der Fehler auffaellt und ein erneuter Lauf moeglich ist
+		if (!richtalte) {
+			if (pngfz) {
+				pfehler=1;
+				rmdir(nvz.c_str()); // leeres Importverzeichnis wieder entfernen
+			} else {
+				verschieb();
+			}
+		}
 	} // 	if (!rueck.size())
 } // void hhcl::pvirtfuehraus  //α
 
@@ -507,6 +519,10 @@ void hhcl::virtschlussanzeige()
 	fLog(blaus+ltoan(dbz,10,0,5)+schwarz+Tx[T_Datensaetze_in_Tabelle]+blau+tbn+schwarz+Tx[T_in_Datenbank]+blau+dbq+schwarz+Tx[T_eingetragen],1,1);
 	fLog(blaus+ltoan(umz,10,0,5)+schwarz+Tx[T_Dateien_in_Verzeichnis]+blau+zvz+schwarz+Tx[T_erstellt],1,1);
 	fLog(blaus+ltoan(u2z,10,0,5)+schwarz+Tx[T_Dateien_in_Verzeichnis]+blau+z2vz+vtz+Tx[T_jahr]+schwarz+Tx[T_kopiert],1,1);
+	if (pngfz) {
+		fLog(rots+ltoan(pngfz,10,0,5)+Tx[T_PNG_nicht_erstellt]+schwarz,1,1);
+		if (!richtalte) fLog(rots+Tx[T_nicht_verschoben]+blau+qvz+rot+"'."+schwarz,1,1);
+	}
 	if (!richtalte) {
 		fLog(blaus+(pfehler?Tx[T_Keine]:Tx[T_Alle])+schwarz+Tx[T_Dateien_von]+blau+qvz+schwarz+Tx[T_nach_]+blau+avz+vtz+impvz+schwarz+Tx[T_verschoben],1,1);
 	}
@@ -778,6 +794,8 @@ void datcl::aufPlatte(hhcl& pm,const size_t& aktc,const size_t& nr)
 				pm.u2z+=!systemrueck(cmd,pm.obverb,pm.oblog);
 			} // 			if (!pruefverz(...))
 		} else {
+			pm.pngfz++;
+			fLog(rots+Tx[T_PNG_nicht_erstellt]+": "+blau+name+schwarz,1,pm.oblog);
 			if (!id.empty())
 				RS weg(pm.My,"DELETE FROM `"+pm.tbn+"` WHERE ID="+id,aktc,pm.ZDB);
 		} // 		if (!lstat(neuname.c_str(),&nst)) else

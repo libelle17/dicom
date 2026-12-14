@@ -89,6 +89,8 @@ enum T_
 	T_Dateien_von,
 	T_nach_,
 	T_verschoben,
+	T_PNG_nicht_erstellt,
+	T_nicht_verschoben,
 	T_verzeichnisse,
 	T_Keine_Dateien_in,
 	T_Gefunden,
@@ -136,6 +138,7 @@ class hhcl:public dhcl
 		ulong dcz{0}; // Dicomzahl
 		ulong dbz{0}; // Datenbankzahl
 		ulong umz{0}; // Zahl der Umgewandelten
+		ulong pngfz{0}; // Zahl der Dateien, aus denen kein png wurde (dann nicht nach avz verschieben)
 		ulong u2z{0}; // Zahl der nach Ziel 2 Verschobenen
 		uchar obnochmal{0};   // bereits importierte Dateien nochmal speichern
 		string duser; // ="sturm";
