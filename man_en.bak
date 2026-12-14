@@ -2,7 +2,7 @@
 .\" manual page for ²DPROG²
 .\" write to geraldschade@gmx.de if You discover an error or a deficit in the program
 .pc
-.TH man 1 "12.10.26" "Version 0.1023" "\fB²DPROG²\fR man page"
+.TH man 1 "14.12.26" "Version 0.10231" "\fB²DPROG²\fR man page"
 .hy 0
 .SH NAME
 \fB²DPROG² \- DICOM import\fR: reads DICOM files, converts them to PNG images and records their metadata in a MariaDB database
