@@ -89,6 +89,9 @@ enum T_
 	T_Dateien_von,
 	T_nach_,
 	T_verschoben,
+	T_ohne_U8_gelesen,
+	T_Feststelltaste,
+	T_Feststelltaste_unbestaetigt,
 	T_PNG_nicht_erstellt,
 	T_nicht_verschoben,
 	T_verzeichnisse,
@@ -192,6 +195,7 @@ class datcl
 		static constexpr const unsigned dim{sizeof knz/sizeof *knz}; // =12;
 		static constexpr const unsigned pnnr{0}, itnr{4}, rpnr{5}, tdnr{7}, pfnr{8}, uidnr{9}, adnr{10};
 		string id; // Rueckgabe: ID
+		string fstkand; // PatientID mit Ziffern statt Umschaltzeichen (Feststelltaste), noch zu bestaetigen
 		svec ir;
 		int obverb;
 	public:

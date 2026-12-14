@@ -2,7 +2,7 @@
 .\" manual page for ²DPROG²
 .\" write to geraldschade@gmx.de if You discover an error or a deficit in the program
 .pc
-.TH man 1 "14.12.26" "Version 0.10232" "\fB²DPROG²\fR man page"
+.TH man 1 "14.12.26" "Version 0.10235" "\fB²DPROG²\fR man page"
 .hy 0
 .SH NAME
 \fB²DPROG² \- DICOM import\fR: reads DICOM files, converts them to PNG images and records their metadata in a MariaDB database
@@ -40,7 +40,7 @@ If a file is already present in the database, it is skipped by default (option \
 .SH OPTIONS
  '\fB²DPROG² -?\fR' or '\fB²DPROG² -h\fR' shows the important command line options and '\fB²DPROG² -lh\fR' all of them. The configuration file can be edited directly by '\fB²DPROG² -vi\fR' or interactively by '\fB²DPROG² -rf\fR'.
 .br
-                                                                                                                                                                                                                                          \fRProgramm: \fB/root/dicom/dicom\fR, V: \fB0.10232 \fR
+                                                                                                                                                                                                                                          \fRProgramm: \fB/root/dicom/dicom\fR, V: \fB0.10235 \fR
 .br
 \fBOptions which are not saved (current value in parentheses): \fR
 .br
@@ -153,11 +153,11 @@ When called, '\fB²DPROG²\fR' accomplishes the following:
 .LP
 \fB11)\fR All eligible files in the source directory (or, with \fB-ra\fR, the archive directory) are located via \fBfind\fR: files without extension as well as files with extension \fB.dcm\fR or \fB.DCM\fR, newer than 2017-01-01, not containing 'DICOMDIR' in their path. Any pure \fB.DCM\fR suffixes are removed beforehand via \fBrename\fR.
 .LP
-\fB12)\fR For each found file, the DICOM header is read with \fBdcmdump\fR and the metadata is written to the database table. If the file (identified by \fBMediaStorageSOPInstanceUID\fR, \fBPatientName\fR, birth date, \fBPatientID\fR and acquisition date) is already present, it is skipped — unless \fB-nm\fR (redo) is set.
+\fB12)\fR For each found file, the DICOM header is read with \fBdcmdump\fR and the metadata is written to the database table. If the file (identified by \fBMediaStorageSOPInstanceUID\fR, \fBPatientName\fR, birth date, \fBPatientID\fR and acquisition date) is already present, it is skipped — unless \fB-nm\fR (redo) is set. If the \fBPatientID\fR consists only of digits and their shifted characters on a German keyboard (\fB!"§$%&/()=\fR, typical for input with caps lock), it is translated into digits, but only used if this number exists with the same birth date in \fBquelle.namen\fR; otherwise it stays unchanged and a warning is shown. If \fBdcmdump +U8\fR cannot convert the character set to UTF-8 (non-ASCII characters without a declared character set), the file is read without \fB+U8\fR and converted as Latin-1.
 .LP
-\fB13)\fR New records (or all records if \fB-nm\fR is set) are converted to PNG files with \fBdcmj2pnm\fR and placed in the target directory. The PNG filename is composed of the metadata. Afterwards the image is also copied to the second target directory in a year-based subdirectory. File ownership and timestamp are set to the acquisition time.
+\fB13)\fR New records (or all records if \fB-nm\fR is set) are converted to PNG files with \fBdcmj2pnm\fR and placed in the target directory. The PNG filename is composed of the metadata; characters not allowed in file or Windows names (\fB/ \e : * ? " < > |\fR etc.) are replaced by \fB-\fR. If the conversion fails, the record is deleted from the table again and the error is shown in red. Afterwards the image is also copied to the second target directory in a year-based subdirectory. File ownership and timestamp are set to the acquisition time.
 .LP
-\fB14)\fR If no error occurred (and \fB-ra\fR is not set), all processed source files are moved into the timestamped subdirectory under the archive directory.
+\fB14)\fR If no error occurred, in particular every file could be saved as PNG (and \fB-ra\fR is not set), all processed source files are moved into the timestamped subdirectory under the archive directory.
 .LP
 \fB15)\fR The configuration file is written if necessary.
 .LP

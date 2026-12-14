@@ -185,6 +185,12 @@ char const *DPROG_T[T_MAX+1][SprachZahl]=
 	{"' nach '","' to '"},
 	// T_verschoben
 	{"' verschoben.","'."},
+	// T_ohne_U8_gelesen
+	{"Zeichensatz nicht nach UTF-8 wandelbar, als Latin-1 gelesen: ","Character set not convertible to UTF-8, read as Latin-1: "},
+	// T_Feststelltaste
+	{"PatientID mit Feststelltaste eingegeben, korrigiert: ","PatientID typed with caps lock, corrected: "},
+	// T_Feststelltaste_unbestaetigt
+	{"PatientID evtl. mit Feststelltaste eingegeben, aber Nr./Geburtsdatum nicht in quelle.namen, unveraendert; Kandidat: ","PatientID possibly typed with caps lock, but no/birth date not found in quelle.namen, unchanged; candidate: "},
 	// T_PNG_nicht_erstellt
 	{" Datei(en) konnten nicht als png gespeichert werden!"," file(s) could not be saved as png!"},
 	// T_nicht_verschoben
@@ -641,10 +647,37 @@ constexpr const unsigned datcl::dim;
 constexpr const char *datcl::knz[dim];
 constexpr const unsigned datcl::pnnr, datcl::itnr, datcl::rpnr, datcl::tdnr, datcl::pfnr, datcl::adnr;
 
+// 14.12.2026: Wurde die Patientennummer am Geraet mit Feststelltaste eingegeben, stehen statt der Ziffern
+// deren Umschaltzeichen der deutschen Tastatur da (z.B. "/(&)=" statt 78690). Gibt dann die Ziffernfolge zurueck,
+// sonst "" (auch wenn gar kein Umschaltzeichen vorkommt oder andere Zeichen dabei sind). Eingabe UTF-8 (dcmdump +U8).
+static string feststellziffern(const string& s)
+{
+	// Umschaltzeichen mit Ziffer; '§' als UTF-8, doppelt kodiert oder Latin-1, je nach Zeichensatz der Datei
+	static const struct { const char *z; char ziff; } umsch[]{{"\xC3\x82\xC2\xA7",'3'},{"\xC2\xA7",'3'},{"\xA7",'3'},
+		{"=",'0'},{"!",'1'},{"\"",'2'},{"$",'4'},{"%",'5'},{"&",'6'},{"/",'7'},{"(",'8'},{")",'9'}};
+	string erg;
+	uchar obumsch{0};
+	for(size_t i=0;i<s.length();) {
+		if (isdigit((uchar)s[i])) { erg+=s[i++]; continue; }
+		size_t gef{0};
+		for(const auto& u:umsch) if (!s.compare(i,strlen(u.z),u.z)) { erg+=u.ziff; gef=strlen(u.z); break; }
+		if (!gef) return "";
+		i+=gef;
+		obumsch=1;
+	}
+	return obumsch?erg:"";
+} // static string feststellziffern
+
 ulong datcl::inDB(hhcl& pm,const int& aktc)
 {
 	ulong zl{0};
 	systemrueck("dcmdump +U8 '"+name+"' 2>/dev/null",pm.obverb,pm.oblog,&ir);
+	// 14.12.2026: ohne SpecificCharacterSet bricht +U8 bei jedem Nicht-ASCII-Zeichen (z.B. '§' aus Feststelltaste) ganz ab
+	// und liefert nichts; dann roh lesen und als Latin-1 nach UTF-8 wandeln
+	if (ir.empty()) {
+		systemrueck("dcmdump '"+name+"' 2>/dev/null | iconv -f ISO-8859-1 -t UTF-8",pm.obverb,pm.oblog,&ir);
+		if (!ir.empty()) fLog(rots+Tx[T_ohne_U8_gelesen]+blau+name+schwarz,1,pm.oblog);
+	}
 	string erg[dim];
 	gibaus=0;
 	int fehltzahl=dim;
@@ -658,6 +691,7 @@ ulong datcl::inDB(hhcl& pm,const int& aktc)
 						if (p2!=string::npos) {
 							string roh=ir[zl].substr(p1+1,p2-p1-1);
 							gtrim(&roh);
+							if (j==2) fstkand=feststellziffern(roh); // PatientID, vor dem Abschneiden bei Anfuehrungszeichen
 							if (j==tdnr) if ((p1=roh.find('\\'))!=string::npos) roh.erase(p1);
 							if ((p1=roh.find('\''))!=string::npos) roh.erase(p1);
 							if ((p1=roh.find('\"'))!=string::npos) roh.erase(p1);
@@ -674,6 +708,21 @@ ulong datcl::inDB(hhcl& pm,const int& aktc)
 		} // 				for(unsigned j=0;j<dim;j++)
 		if (!fehltzahl) break;
 	} // 	for(size_t zl=0;zl<ir.size();zl++)
+	// Feststelltastenfehler in der PatientID nur korrigieren, wenn es die Nummer mit diesem Geburtsdatum in quelle.namen gibt
+	if (!fstkand.empty()) {
+		uchar bestaetigt{0};
+		if (ord[1].length()==8 && fstkand.length()<10) {
+			char ***cerg;
+			RS pr(pm.My,"SELECT COUNT(*) FROM quelle.namen WHERE Pat_ID="+fstkand+" AND DATE(GebDat)='"+ord[1]+"'",aktc,pm.ZDB);
+			if (!pr.obqueryfehler && (cerg=pr.HolZeile(),cerg?*cerg:0) && *(*cerg+0) && atol(*(*cerg+0))>0) bestaetigt=1;
+		}
+		if (bestaetigt) {
+			fLog(rots+Tx[T_Feststelltaste]+blau+ord[2]+schwarz+" -> "+blau+fstkand+schwarz,1,pm.oblog);
+			ord[2]=fstkand;
+		} else {
+			fLog(rots+Tx[T_Feststelltaste_unbestaetigt]+blau+fstkand+schwarz,1,pm.oblog);
+		}
+	} // 	if (!fstkand.empty())
 	RS rins(pm.My,pm.tbn);
 	vector<instyp> einf;
 	for(unsigned j=0;j<dim;j++) {
