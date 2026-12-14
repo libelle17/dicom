@@ -733,11 +733,10 @@ void datcl::aufPlatte(hhcl& pm,const size_t& aktc,const size_t& nr)
 		if (j==adnr+1 && !ord[adnr].empty()) continue; // wenn AcquisitionDateTime fehlt, dann AcquisitionDate nehmen
 		if (j==adnr && ord[adnr].empty()) j++;
 		if (j!=itnr && j!=rpnr) {
-			if (j==uidnr && ord[j].length()>10) { // die Nummer is a bisserl z lang, der hintere Teil is guad
-				bname+=ord[j].substr(ord[j].length()-10);
-			} else {
-				bname+=ord[j];
-			}
+			string teil{(j==uidnr && ord[j].length()>10)?ord[j].substr(ord[j].length()-10):ord[j]}; // die Nummer is a bisserl z lang, der hintere Teil is guad
+			// 14.12.2026: Zeichen, die in Datei-/Windowsnamen nicht gehen (z.B. '/' in PatientID), durch '-' ersetzen
+			for(char& c:teil) if (strchr("/\\:*?\"<>|'`$",c) || (unsigned char)c<32) c='-';
+			bname+=teil;
 			if (j<dim-2) bname+='_'; // nicht am Schluss
 		} // 			if (j!=itnr && j!=rpnr)
 	} // 		for(int j=0;j<dim;j++)
